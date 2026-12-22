@@ -5,7 +5,14 @@ import { getCostTypes } from "./costTypeRepository";
 
 const STORAGE_KEY = "product_cost_items";
 
-export type CostItemInput = Omit<
+type DistributiveOmit<
+  T,
+  K extends PropertyKey
+> = T extends unknown
+  ? Omit<T, K>
+  : never;
+
+export type CostItemInput = DistributiveOmit<
   CostItem,
   "id" | "created_at" | "updated_at"
 >;
