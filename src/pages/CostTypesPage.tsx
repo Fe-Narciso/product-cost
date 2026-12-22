@@ -87,10 +87,8 @@ export default function CostTypesPage() {
 
     try {
       if (editingId) {
-        // Temporário: não há COST_ITEMS persistidos.
-        // Substituir pela verificação real antes de
-        // permitir edição de estruturas utilizadas.
-        updateCostType(editingId, form, false);
+
+        updateCostType(editingId, form);
       } else {
         createCostType(form);
       }
