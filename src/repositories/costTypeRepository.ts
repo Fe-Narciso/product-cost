@@ -1,3 +1,7 @@
+import {
+  hasAssociatedCosts
+} from "./costItemRepository";
+
 import type {
   CostType,
   CostingType,
@@ -166,8 +170,7 @@ export function createCostType(
 
 export function updateCostType(
   id: string,
-  input: CostTypeInput,
-  hasAssociatedCosts: boolean
+  input: CostTypeInput
 ): CostType {
   const items = getCostTypes();
 
