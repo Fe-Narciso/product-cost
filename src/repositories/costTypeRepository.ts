@@ -185,10 +185,10 @@ export function updateCostType(
   const original = items[index];
   const data = normalizeInput(input);
 
-  if (
-    hasAssociatedCosts &&
-    !sameIdentity(original, data)
-  ) {
+ if (
+  hasAssociatedCosts(id) &&
+  !sameIdentity(original, data)
+) {
     throw new Error(
       "Não é permitido alterar a identificação de uma estrutura com custos associados."
     );
