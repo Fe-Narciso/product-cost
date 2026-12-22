@@ -27,12 +27,13 @@ function validatePart(
     throw new Error("Nome da peça é obrigatório.");
   }
 
+  // Versões decimais são permitidas.
   if (
-    !Number.isInteger(data.ver) ||
+    !Number.isFinite(data.ver) ||
     data.ver < 0
   ) {
     throw new Error(
-      "Versão deve ser um número inteiro não negativo."
+      "Versão deve ser um número válido e não negativo."
     );
   }
 
@@ -40,22 +41,19 @@ function validatePart(
     throw new Error("Status ativo inválido.");
   }
 
-  // Unicidade provisória:
-  // SLIM + número + cor + versão.
+  // Chave única: Part Number + Color Code
   const duplicate = getParts().find(
     (part) =>
       part.id !== existingId &&
-      normalize(part.slim) === normalize(data.slim) &&
       normalize(part.part_number) ===
         normalize(data.part_number) &&
       normalize(part.color_code) ===
-        normalize(data.color_code) &&
-      part.ver === data.ver
+        normalize(data.color_code)
   );
 
   if (duplicate) {
     throw new Error(
-      "Já existe uma peça com essa combinação de SLIM, número, cor e versão."
+      "Já existe uma peça com esse número e código de cor."
     );
   }
 }
