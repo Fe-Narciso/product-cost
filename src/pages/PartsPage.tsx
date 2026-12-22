@@ -324,9 +324,9 @@ export default function PartsPage() {
               <label>
                 Versão
                 <input
-                  type="number"
-                  min="0"
-                  step="1"
+  type="number"
+  min="0"
+  step="any"
                   required
                   value={form.ver}
                   onChange={(e) =>
