@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PartsPage from "./pages/PartsPage";
+import CostTypesPage from "./pages/CostTypesPage";
 
 type ModuleId =
   | "dashboard"
@@ -131,11 +132,11 @@ export default function App() {
         </header>
 
         {activeModule === "dashboard" ? (
-  <Dashboard
-    onNavigate={setActiveModule}
-  />
+  <Dashboard onNavigate={setActiveModule} />
 ) : activeModule === "parts" ? (
   <PartsPage />
+) : activeModule === "costTypes" ? (
+  <CostTypesPage />
 ) : (
   <ModulePlaceholder module={currentModule} />
 )}
