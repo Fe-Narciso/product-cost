@@ -7,14 +7,29 @@ export type PartInput = Omit<
   "id" | "created_at" | "updated_at"
 >;
 
+export type PartImportRecord = Pick<
+  PartInput,
+  "slim" | "part_number" | "part_name" | "color_code" | "ver" | "active"
+>;
+
+export type ImportMode = "skip" | "update";
+
+export interface ImportResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+}
+
 function normalize(value: string): string {
   return value.trim().toUpperCase();
 }
 
-function validatePart(
-  data: PartInput,
-  existingId?: string
-): void {
+function partKey(partNumber: string, colorCode: string): string {
+  return `${normalize(partNumber)}|${normalize(colorCode)}`;
+}
+
+function validateFields(data: PartImportRecord): void {
   if (!data.slim.trim()) {
     throw new Error("SLIM é obrigatório.");
   }
@@ -40,6 +55,13 @@ function validatePart(
   if (typeof data.active !== "boolean") {
     throw new Error("Status ativo inválido.");
   }
+}
+
+function validatePart(
+  data: PartInput,
+  existingId?: string
+): void {
+  validateFields(data);
 
   // Chave única: Part Number + Color Code
   const duplicate = getParts().find(
@@ -175,4 +197,110 @@ export function togglePartActive(id: string): Part {
   );
 
   return updated;
+}
+
+/**
+ * Importação em lote. Tudo ou nada: se qualquer registro for inválido,
+ * nada é gravado. A gravação ocorre uma única vez no final.
+ *
+ * - Peça nova (PART_NUMBER + COLOR_CODE inexistente): criada.
+ * - Peça existente em modo "skip": ignorada.
+ * - Peça existente em modo "update": atualiza SLIM, nome, versão e status,
+ *   preservando o id (vínculos da BOM continuam válidos).
+ */
+export function importParts(
+  records: PartImportRecord[],
+  mode: ImportMode
+): ImportResult {
+  const parts = getParts();
+  const indexByKey = new Map<string, number>();
+
+  parts.forEach((part, index) => {
+    indexByKey.set(partKey(part.part_number, part.color_code), index);
+  });
+
+  const seen = new Set<string>();
+  const result: ImportResult = {
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    skipped: 0
+  };
+  const now = new Date().toISOString();
+
+  records.forEach((record, position) => {
+    try {
+      validateFields(record);
+    } catch (error) {
+      throw new Error(
+        `Registro ${position + 1}: ${
+          error instanceof Error ? error.message : "dados inválidos."
+        }`
+      );
+    }
+
+    const key = partKey(record.part_number, record.color_code);
+
+    if (seen.has(key)) {
+      throw new Error(
+        `Registro ${position + 1}: número e código de cor repetidos no lote.`
+      );
+    }
+    seen.add(key);
+
+    const normalized = {
+      slim: normalize(record.slim),
+      part_number: normalize(record.part_number),
+      part_name: record.part_name.trim(),
+      color_code: normalize(record.color_code),
+      ver: record.ver,
+      active: record.active
+    };
+
+    const existingIndex = indexByKey.get(key);
+
+    if (existingIndex === undefined) {
+      parts.push({
+        ...normalized,
+        id: crypto.randomUUID(),
+        created_at: now,
+        updated_at: now
+      } as Part);
+      result.created += 1;
+      return;
+    }
+
+    if (mode === "skip") {
+      result.skipped += 1;
+      return;
+    }
+
+    const current = parts[existingIndex];
+    const changed =
+      current.slim !== normalized.slim ||
+      current.part_name !== normalized.part_name ||
+      current.ver !== normalized.ver ||
+      current.active !== normalized.active;
+
+    if (!changed) {
+      result.unchanged += 1;
+      return;
+    }
+
+    parts[existingIndex] = {
+      ...current,
+      slim: normalized.slim,
+      part_name: normalized.part_name,
+      ver: normalized.ver,
+      active: normalized.active,
+      updated_at: now
+    };
+    result.updated += 1;
+  });
+
+  if (result.created > 0 || result.updated > 0) {
+    saveParts(parts);
+  }
+
+  return result;
 }
