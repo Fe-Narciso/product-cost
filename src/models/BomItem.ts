@@ -1,8 +1,3 @@
-export type BuyMakeType =
-  | "BUY"
-  | "MAKE"
-  | "NO BUY";
-
 export interface BomItem {
   id: string;
 
@@ -45,8 +40,6 @@ export interface BomItem {
   color_indicator: string | null;
 
   weight_kg: number | null;
-
-  buy_make: BuyMakeType | null;
 
   // Quantidade aplicada ao veículo
   quantity: number;
