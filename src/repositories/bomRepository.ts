@@ -137,16 +137,20 @@ function normalizeInput(
 
   const slim = part.slim?.trim() ?? "";
 
-  if (parent && !slim) {
+  if (!slim) {
     throw new Error(
-      "A peça filha precisa possuir SLIM cadastrado em PARTS."
+      "A peça precisa possuir SLIM cadastrado em PARTS."
     );
   }
 
+  // TREE sempre automática:
+  // Raiz = SLIM
+  // Filho = TREE do pai + ";" + SLIM
   const tree = parent
     ? `${normalizeTree(parent.tree)};${slim}`
-    : normalizeTree(input.tree);
+    : slim;
 
+  // SEC e ITEM_SFX herdados apenas para filhos.
   const sec = parent
     ? parent.sec.trim()
     : input.sec.trim();
@@ -154,6 +158,13 @@ function normalizeInput(
   const itemSfx = parent
     ? parent.item_sfx.trim()
     : input.item_sfx.trim();
+
+  // L1_PART_NUMBER sempre automático:
+  // Raiz = PART_NUMBER
+  // Filho = L1_PART_NUMBER do pai
+  const l1PartNumber = parent
+    ? parent.l1_part_number
+    : part.part_number;
 
   return {
     ...input,
@@ -171,9 +182,7 @@ function normalizeInput(
     part_name: part.part_name,
     slim,
 
-    l1_part_number: parent
-      ? parent.l1_part_number
-      : input.l1_part_number,
+    l1_part_number: l1PartNumber,
 
     basic_part_number:
       input.basic_part_number || part.part_number
@@ -258,6 +267,12 @@ function validate(
     );
   }
 
+  if (input.slim !== (part.slim?.trim() ?? "")) {
+    throw new Error(
+      "SLIM deve corresponder ao cadastro PARTS."
+    );
+  }
+
   const expectedSource = sourceId(
     input.sec,
     input.item_sfx,
@@ -325,6 +340,12 @@ function validate(
       );
     }
 
+    if (input.l1_part_number !== parent.l1_part_number) {
+      throw new Error(
+        "L1_PART_NUMBER deve ser herdado do pai."
+      );
+    }
+
     if (existingId) {
       ensureNoCycle(
         items,
@@ -339,9 +360,15 @@ function validate(
       );
     }
 
-    if (input.tree.includes(";")) {
+    if (input.tree !== input.slim) {
       throw new Error(
-        "Uma ocorrência raiz não pode possuir separador hierárquico na TREE."
+        "TREE da raiz deve ser igual ao SLIM."
+      );
+    }
+
+    if (input.l1_part_number !== input.part_number) {
+      throw new Error(
+        "L1_PART_NUMBER da raiz deve ser igual ao PART_NUMBER."
       );
     }
   }
@@ -372,6 +399,12 @@ function rebuildDescendants(
     if (child.vehicle_id !== parent.vehicle_id) {
       throw new Error(
         "Filho vinculado a veículo diferente do pai."
+      );
+    }
+
+    if (!child.slim.trim()) {
+      throw new Error(
+        `SLIM não informado para a ocorrência ${child.id}.`
       );
     }
 
@@ -416,14 +449,12 @@ function validateUnique(items: BomItem[]): void {
   const keys = new Set<string>();
 
   for (const item of items) {
-    const key = [
-      item.vehicle_id,
-      item.sec,
-      item.item_sfx,
-      item.tree
-    ]
-      .map(x => x.trim().toUpperCase())
-      .join("|");
+    const key = JSON.stringify([
+      item.vehicle_id.trim().toUpperCase(),
+      item.sec.trim().toUpperCase(),
+      item.item_sfx.trim().toUpperCase(),
+      item.tree.trim().toUpperCase()
+    ]);
 
     if (keys.has(key)) {
       throw new Error(
@@ -508,10 +539,13 @@ export function updateBomItem(
 
   items[index] = updatedItem;
 
+  // Atualiza TREE, SEC, ITEM_SFX, LEVEL,
+  // L1_PART_NUMBER e SOURCE_ID dos descendentes.
   rebuildDescendants(items, id);
 
   validateUnique(items);
 
+  // Uma única gravação após todas as validações.
   write(items);
 
   return updatedItem;
@@ -570,6 +604,24 @@ export function diagnoseBomHierarchy(
         });
       }
 
+      if (!same(item.tree, item.slim)) {
+        diagnostics.push({
+          id: item.id,
+          tree: item.tree,
+          issue: "TREE da raiz diferente do SLIM.",
+          suggestedParentId: null
+        });
+      }
+
+      if (item.l1_part_number !== item.part_number) {
+        diagnostics.push({
+          id: item.id,
+          tree: item.tree,
+          issue: "L1_PART_NUMBER da raiz diferente do PART_NUMBER.",
+          suggestedParentId: null
+        });
+      }
+
       continue;
     }
 
@@ -596,6 +648,15 @@ export function diagnoseBomHierarchy(
         id: item.id,
         tree: item.tree,
         issue: "PARENT_ID ou LEVEL incompatível com TREE.",
+        suggestedParentId: expectedParent.id
+      });
+    }
+
+    if (item.l1_part_number !== expectedParent.l1_part_number) {
+      diagnostics.push({
+        id: item.id,
+        tree: item.tree,
+        issue: "L1_PART_NUMBER diferente do valor herdado do pai.",
         suggestedParentId: expectedParent.id
       });
     }
