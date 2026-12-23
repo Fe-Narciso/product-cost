@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Vehicle } from "../models/Cars";
 import type { BomItem } from "../models/BomItem";
+import { getParts } from "../repositories/partRepository";
 import { createVehicle, getVehicles, toggleVehicleActive, updateVehicle } from "../repositories/carRepository";
 import { createBomItem, deleteBomItem, getBomItems, updateBomItem } from "../repositories/bomRepository";
 import type { BomInput } from "../repositories/bomRepository";
@@ -19,6 +20,7 @@ function text(v: string | null): string { return v ?? ""; }
 function optional(v: string): string | null { return v.trim() || null; }
 function numeric(v: string, nullable = false): number | null { if (nullable && !v.trim()) return null; return Number(v); }
 export default function VehiclesPage() {
+  const [parts] = useState(getParts);
   const [vehicles, setVehicles] = useState<Vehicle[]>(getVehicles);
   const [items, setItems] = useState<BomItem[]>(getBomItems);
   const [selected, setSelected] = useState("");
@@ -42,7 +44,21 @@ export default function VehiclesPage() {
     if (editingBom) updateBomItem(editingBom, bomForm); else createBomItem(bomForm);
     setBomForm(null); setEditingBom(null);
   }); }
-  function setBom<K extends keyof BomInput>(key: K, value: BomInput[K]) { setBomForm(prev => prev ? { ...prev, [key]: value } : prev); }
+  function setBom<K extends keyof BomInput>(key: K, value: BomInput[K]) {
+    setBomForm(prev => {
+      if (!prev) return prev;
+      const next = { ...prev, [key]: value };
+      if (key === "sec" || key === "item_sfx" || key === "tree") next.source_id = [next.sec, next.item_sfx, next.tree].map(v => v.trim()).join("|");
+      return next;
+    });
+  }
+  function selectPart(id: string) {
+    const part = parts.find(p => p.id === id);
+    setBomForm(prev => prev ? { ...prev,
+      part_id: part?.id ?? "", part_number: part?.part_number ?? "", part_name: part?.part_name ?? "",
+      slim: part?.slim ?? "", basic_part_number: part?.part_number ?? ""
+    } : prev);
+  }
   const byId = new Map(vehicleItems.map(x => [x.id, x]));
   function ancestorsVisible(item: BomItem): boolean {
     let current = item; const visited = new Set<string>();
@@ -89,14 +105,20 @@ export default function VehiclesPage() {
     {bomForm && <section style={panelStyle}><h3>{editingBom?"Editar ocorrência":"Nova ocorrência"}</h3>
       <form onSubmit={saveBom} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
         <label>Peça pai<select style={fieldStyle} value={bomForm.parent_id??""} onChange={e => {const p=vehicleItems.find(x=>x.id===e.target.value);setBomForm(old=>old?{...old,parent_id:p?.id??null,level:p?p.level+1:1}:old);}}><option value="">Raiz (nível 1)</option>{vehicleItems.filter(x=>x.id!==editingBom).map(x=><option key={x.id} value={x.id}>{x.tree} · {x.part_number}</option>)}</select></label>
-        {(["tree","sec","item_sfx","source_id","l1_part_number","part_id","part_number","part_name","basic_part_number","slim","gr","sgr","loc1","loc2","loc3","color_indicator"] as const).map(k => <label key={k}>{k.toUpperCase()}{["tree","part_number","part_name"].includes(k)?" *":""}<input style={fieldStyle} required={["tree","part_number","part_name"].includes(k)} value={text(bomForm[k])} onChange={e=>setBom(k,(["gr","sgr","loc1","loc2","loc3","color_indicator"].includes(k)?optional(e.target.value):e.target.value) as never)}/></label>)}
+        <label>Peça cadastrada *<select required style={fieldStyle} value={bomForm.part_id} onChange={e=>selectPart(e.target.value)}><option value="">Selecione uma peça</option>{parts.map(part=><option key={part.id} value={part.id}>{part.part_number} · {part.part_name} · {part.color_code}</option>)}</select></label>
+        <label>SOURCE_ID (automático)<input style={fieldStyle} readOnly value={bomForm.source_id}/></label>
+        <label>PART_ID (automático)<input style={fieldStyle} readOnly value={bomForm.part_id}/></label>
+        <label>PART_NUMBER (automático)<input style={fieldStyle} readOnly value={bomForm.part_number}/></label>
+        <label>PART_NAME (automático)<input style={fieldStyle} readOnly value={bomForm.part_name}/></label>
+        <label>SLIM (automático)<input style={fieldStyle} readOnly value={bomForm.slim}/></label>
+        {(["tree","sec","item_sfx","l1_part_number","basic_part_number","gr","sgr","loc1","loc2","loc3","color_indicator"] as const).map(k => <label key={k}>{k.toUpperCase()}{["tree","part_number","part_name"].includes(k)?" *":""}<input style={fieldStyle} required={["tree","part_number","part_name"].includes(k)} value={text(bomForm[k])} onChange={e=>setBom(k,(["gr","sgr","loc1","loc2","loc3","color_indicator"].includes(k)?optional(e.target.value):e.target.value) as never)}/></label>)}
         <label>Quantidade aplicada *<input style={fieldStyle} type="number" min="0.000001" step="any" required value={bomForm.quantity} onChange={e=>setBom("quantity",Number(e.target.value))}/></label>
         <label>SHARE (%)<input style={fieldStyle} type="number" min="0" max="100" step="any" value={bomForm.share??""} onChange={e=>setBom("share",numeric(e.target.value,true))}/></label>
         <label>Peso (kg)<input style={fieldStyle} type="number" min="0" step="any" value={bomForm.weight_kg??""} onChange={e=>setBom("weight_kg",numeric(e.target.value,true))}/></label>
         <label>Início de vigência<input style={fieldStyle} type="date" value={bomForm.begin_date} onChange={e=>setBom("begin_date",e.target.value)}/></label>
         <label>Fim de vigência<input style={fieldStyle} type="date" value={bomForm.end_date??""} onChange={e=>setBom("end_date",optional(e.target.value))}/></label>
         <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="submit">Salvar ocorrência</button><button type="button" onClick={()=>{setBomForm(null);setEditingBom(null);}}>Cancelar</button></div>
-      </form><p style={{fontSize:12,color:"#64748b"}}>Nível calculado a partir do pai. SOURCE_ID deve preservar o identificador recebido da origem. Os demais campos opcionais podem ser preenchidos posteriormente.</p>
+      </form><p style={{fontSize:12,color:"#64748b"}}>Nível calculado a partir do pai. SOURCE_ID é gerado provisoriamente como SEC|ITEM_SFX|TREE; confirme o formato oficial antes de importar dados reais.</p>
     </section>}
     {error && <p role="alert" style={{color:"#b91c1c"}}>{error}</p>}
     {notice && <p role="status" style={{color:"#166534"}}>{notice}</p>}
