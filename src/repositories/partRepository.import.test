@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPart, getParts, importParts } from "./partRepository";
+import type { PartImportRecord } from "./partRepository";
+
+function installStorage(): void {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+  };
+  (globalThis as unknown as { localStorage: typeof storage }).localStorage = storage;
+}
+
+function record(partNumber: string, overrides: Partial<PartImportRecord> = {}): PartImportRecord {
+  return {
+    slim: "s",
+    part_number: partNumber,
+    part_name: "Nome",
+    color_code: "",
+    ver: 0,
+    active: true,
+    ...overrides,
+  };
+}
+
+describe("importParts", () => {
+  beforeEach(installStorage);
+
+  it("cria peças novas normalizando campos", () => {
+    const result = importParts([record(" a1 ", { slim: "x", color_code: "c" })], "skip");
+    expect(result).toEqual({ created: 1, updated: 0, unchanged: 0, skipped: 0 });
+    const [part] = getParts();
+    expect(part.part_number).toBe("A1");
+    expect(part.slim).toBe("X");
+    expect(part.color_code).toBe("C");
+    expect(part.id.length > 10).toBe(true);
+  });
+
+  it("ignora existentes no modo skip", () => {
+    createPart({ ...record("A1"), part_name: "Original" });
+    const result = importParts([record("a1", { part_name: "Novo" })], "skip");
+    expect(result.skipped).toBe(1);
+    expect(getParts()[0].part_name).toBe("Original");
+  });
+
+  it("atualiza existentes no modo update preservando o id", () => {
+    const original = createPart(record("A1"));
+    const result = importParts(
+      [record("A1", { part_name: "Novo", ver: 2 }), record("B1")],
+      "update"
+    );
+    expect(result).toEqual({ created: 1, updated: 1, unchanged: 0, skipped: 0 });
+    const updated = getParts().find((p) => p.part_number === "A1");
+    expect(updated?.id).toBe(original.id);
+    expect(updated?.part_name).toBe("Novo");
+    expect(updated?.ver).toBe(2);
+  });
+
+  it("não conta como atualização quando nada mudou", () => {
+    createPart(record("A1"));
+    expect(importParts([record("A1")], "update").unchanged).toBe(1);
+  });
+
+  it("não grava nada quando algum registro é inválido", () => {
+    expect(() => importParts([record("A1"), record("B1", { ver: -1 })], "skip")).toThrow("Registro 2");
+    expect(getParts()).toHaveLength(0);
+  });
+
+  it("rejeita repetidos dentro do mesmo lote", () => {
+    expect(() => importParts([record("A1"), record("a1")], "skip")).toThrow("repetidos");
+    expect(getParts()).toHaveLength(0);
+  });
+});
