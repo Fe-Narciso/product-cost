@@ -410,3 +410,67 @@ Ainda precisam ser definidas:
 
 Nenhuma dessas regras deve ser presumida
 como aprovada sem discussão com o usuário.
+
+
+# Atualização de BUSINESS_RULES.md: BOM, cobertura e comparação
+
+> **Instrução de integração:** acrescentar este conteúdo ao final do `BUSINESS_RULES.md` existente. Não substituir regras anteriores. As decisões abaixo complementam o modelo atual.
+
+## Decisões aprovadas
+
+### BR-BOM-01: Hierarquia e ocorrência
+- A BOM é hierárquica; `TREE` representa o caminho da ocorrência, e `ID` de origem combina `SEC + ITEM_SFX + TREE`.
+- Uma peça pode aparecer em múltiplas ocorrências, inclusive com combinações `GR`, `SGR`, `LOC1`, `LOC2`, `LOC3` e `SHARE` diferentes. Não identificar ocorrências somente por Part Number.
+- As quantidades de aplicação recebidas da BOM já consideram a hierarquia e **não** devem ser multiplicadas novamente pelos níveis ancestrais.
+- `SHARE` influencia o volume para amortização e o custo consolidado do veículo, mas não reduz o custo unitário de uma cotação individual.
+
+### BR-QUO-01: Recebimento de cotações
+- O Product Cost **não** é responsável pela elaboração de cotações pelo fornecedor. Recebe dados de outro sistema, contendo a estrutura dos componentes cotados e seus `COST_ITEMS`.
+- Uma cotação pode cobrir um conjunto hierárquico, com custos próprios na peça pai e custos detalhados nos descendentes.
+- O custo calculado do conjunto é a soma dos `COST_ITEMS` dos componentes incluídos, respeitando a unidade e a base de quantidade dos dados importados; não somar novamente subtotais acumulados.
+- Preservar a versão da estrutura e os dados originais da cotação, mesmo que a BOM vigente mude.
+
+### BR-QUO-02: Cobertura rígida
+- Ao escolher uma cotação principal, **todos os componentes incluídos nela permanecem vinculados a essa cotação**. Não é permitido substituí-los individualmente por componentes de outra cotação.
+- Somente componentes explicitamente excluídos podem receber cotações complementares.
+- Ausência de um componente no arquivo recebido **não equivale** a exclusão explícita: requer validação de mapeamento/cobertura.
+- A mesma ocorrência econômica não pode ser coberta duas vezes em uma combinação.
+
+### BR-CMP-01: Comparabilidade
+- Cotações parciais podem ser armazenadas e analisadas, mas não podem ser comparadas economicamente como alternativas completas enquanto houver componentes obrigatórios sem cobertura.
+- Uma combinação de cotação principal e complementares é `COMPLETE` quando cobre todos os componentes obrigatórios sem conflito; `INCOMPLETE` quando falta cobertura; `CONFLICT` quando existe sobreposição ou incompatibilidade.
+- Apenas combinações `COMPLETE` e sem erros de validação são elegíveis para comparação econômica conclusiva e seleção para fechamento oficial.
+- O status da cotação original é distinto do status da combinação. Uma cotação `PARTIAL` continua parcial mesmo quando uma combinação que a utiliza está completa.
+- Comparações devem usar a mesma estrutura-alvo, base de quantidade, moeda e premissas equivalentes. Mostrar custos originais e permitir uma comparação normalizada por premissas comuns sem alterar dados originais.
+- A comparação deve apresentar total e detalhamento por componente e `COST_ITEM`, e permitir avaliar alternativas compostas por múltiplas cotações.
+
+### BR-CLS-01: Seleção para fechamento
+- A escolha para custeio é uma **combinação de cotações com cobertura validada**, não apenas uma cotação vinculada à peça pai.
+- A seleção registra quais cotações cobrem quais ocorrências da BOM e deve ser rastreável.
+- A escolha de uma alternativa não altera automaticamente fechamentos já consolidados.
+- As `CLOSING_ASSUMPTIONS` prevalecem sobre as `QUOTATION_ASSUMPTIONS` correspondentes somente no cálculo do fechamento, sem sobrescrever a cotação.
+
+## Exemplo de aceitação (valores ilustrativos)
+- Q-A: farol incluindo CLIP = R$ 104; cobertura completa; comparável.
+- Q-B: farol excluindo CLIP = R$ 91; cobertura parcial; **não comparável isoladamente**.
+- Q-C: CLIP = R$ 5; cotação complementar.
+- Combinação Q-B + Q-C = R$ 96; comparável se a cobertura for completa e sem sobreposição.
+- Q-A + Q-C não pode ser aceita se Q-A já incluir o CLIP.
+
+## Testes de negócio obrigatórios
+1. Impedir comparação conclusiva entre Q-A e Q-B isolada.
+2. Liberar comparação entre Q-A e Q-B + Q-C quando a cobertura estiver completa.
+3. Detectar CLIP duplicado em Q-A + Q-C.
+4. Impedir substituição de componente já incluído em Q-B por outra cotação.
+5. Preservar duas ocorrências da mesma peça com chaves de BOM distintas.
+6. Não multiplicar quantidades da BOM novamente pelos ancestrais.
+7. Aplicar `SHARE` no fechamento/amortização, não como desconto no custo unitário cotado.
+8. Recalcular comparação normalizada sem alterar valores/premissas originais.
+
+## Pendências para definição
+- Contrato de importação (Excel/JSON/API), identificadores externos e regras de correspondência entre componentes da cotação e ocorrências da BOM.
+- Tratamento de componentes `BUY`, `MAKE`, `NO BUY`, documentos e itens sem custo obrigatório.
+- Tratamento de `GR`/`SGR`, vigência `BEGIN`/`END`, diferentes fornecedores e shares na seleção de cenários.
+- Unidade dos custos importados (por peça, por conjunto ou quantidade aplicada) e regra de conversão para custo do carro.
+- Persistência de comparações: inicialmente pode ser transitória, salvando somente a seleção final.
+- Quantidade de alternativas simultâneas na interface de comparação (recomendação: várias lado a lado; ainda não aprovada).
