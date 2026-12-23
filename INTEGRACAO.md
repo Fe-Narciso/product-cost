@@ -16,3 +16,17 @@ Veículos: `product_cost_vehicles`. BOM: `product_cost_bom`. Os registros existe
 - TREE é digitado pelo usuário e não é recalculado ao mudar de pai. Verifique sua coerência antes de salvar.
 - A chave de ocorrência validada nesta versão é `vehicle_id + sec + item_sfx + tree`; versionamento de BOM e tratamento de revisões ainda pendentes.
 - Antes de produção, criar backup/exportação JSON e persistência em banco de dados.
+
+# Atualização: seleção automática de PARTS na BOM
+
+Substitua os arquivos `src/pages/VehiclesPage.tsx` e `src/repositories/bomRepository.ts` pelos arquivos deste pacote.
+
+- O formulário apresenta uma lista das peças existentes em `product_cost_parts`.
+- `PART_ID` recebe o `id` interno da peça selecionada, sem digitação manual.
+- Número, nome e SLIM são copiados da peça selecionada.
+- `SOURCE_ID` é montado provisoriamente como `SEC|ITEM_SFX|TREE`. **Esse formato é uma convenção temporária da interface, não o contrato confirmado do sistema de origem.**
+- Nenhum registro antigo é migrado ou alterado automaticamente.
+- O repositório agora exige uma peça cadastrada ao criar ou editar uma ocorrência. Para registros anteriores sem vínculo, será necessário vinculá-los ao editar.
+- A lista de peças é carregada ao abrir o módulo; reabra o módulo após cadastrar novas peças.
+
+Verifique `npm run build` no projeto completo após substituir os arquivos.
