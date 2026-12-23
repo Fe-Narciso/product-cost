@@ -1,5 +1,6 @@
 import type { BomItem } from "../models/BomItem";
 import { getVehicles } from "./carRepository";
+import { getParts } from "./partRepository";
 const KEY = "product_cost_bom";
 export type BomInput = Omit<BomItem, "id">;
 function read(): BomItem[] {
@@ -23,6 +24,11 @@ function validate(input: BomInput, existingId?: string): void {
   if (input.share !== null && (!Number.isFinite(input.share) || input.share < 0 || input.share > 100)) throw new Error("SHARE deve estar entre 0 e 100.");
   if (input.weight_kg !== null && (!Number.isFinite(input.weight_kg) || input.weight_kg < 0)) throw new Error("Peso inválido.");
   if (input.begin_date && input.end_date && input.end_date < input.begin_date) throw new Error("Vigência final anterior à inicial.");
+  const part = getParts().find(p => p.id === input.part_id);
+  if (!part) throw new Error("Selecione uma peça cadastrada em PARTS.");
+  if (part.part_number !== input.part_number || part.part_name !== input.part_name) throw new Error("Os dados da peça não correspondem ao cadastro PARTS.");
+  const expectedSource = [input.sec, input.item_sfx, input.tree].map(v => v.trim()).join("|");
+  if (input.source_id !== expectedSource) throw new Error("SOURCE_ID deve ser gerado automaticamente.");
   const items = read();
   if (items.some(x => x.id !== existingId && x.vehicle_id === input.vehicle_id && x.tree.trim().toUpperCase() === input.tree.trim().toUpperCase() && x.sec.trim().toUpperCase() === input.sec.trim().toUpperCase() && x.item_sfx.trim().toUpperCase() === input.item_sfx.trim().toUpperCase())) throw new Error("Já existe ocorrência com SEC + ITEM_SFX + TREE neste veículo.");
   if (input.parent_id) {
