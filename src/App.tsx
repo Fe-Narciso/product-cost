@@ -2,6 +2,7 @@ import { useState } from "react";
 import PartsPage from "./pages/PartsPage";
 import CostTypesPage from "./pages/CostTypesPage";
 import VehiclesPage from "./pages/VehiclesPage";
+import PartsImport from "./components/PartsImport";
 
 type ModuleId =
   | "dashboard"
@@ -75,6 +76,7 @@ const modules: AppModule[] = [
 export default function App() {
   const [activeModule, setActiveModule] =
     useState<ModuleId>("dashboard");
+  const [partsVersion, setPartsVersion] = useState(0);
 
   const currentModule =
     modules.find((module) => module.id === activeModule)!;
@@ -137,7 +139,10 @@ export default function App() {
 ) : activeModule === "vehicles" ? (
   <VehiclesPage />
 ) : activeModule === "parts" ? (
-  <PartsPage />
+  <>
+    <PartsImport onImported={() => setPartsVersion((v) => v + 1)} />
+    <PartsPage key={partsVersion} />
+  </>
 ) : activeModule === "costTypes" ? (
   <CostTypesPage />
 ) : (
