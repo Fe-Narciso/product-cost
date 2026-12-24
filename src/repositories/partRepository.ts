@@ -1,4 +1,5 @@
 import type { Part } from "../models/Part";
+import { getColors } from "./colorRepository";
 
 const STORAGE_KEY = "product_cost_parts";
 
@@ -27,6 +28,42 @@ function normalize(value: string): string {
 
 function partKey(partNumber: string, colorCode: string): string {
   return `${normalize(partNumber)}|${normalize(colorCode)}`;
+}
+
+function validateColor(
+  colorCode: string,
+  previousColorCode?: string
+): void {
+  const code = normalize(colorCode);
+
+  // Mantém a possibilidade de peças sem cor.
+  if (!code) return;
+
+  const colors = getColors();
+
+  const color = colors.find(
+    item => normalize(item.color_code) === code
+  );
+
+  // Permite manter uma cor antiga, mesmo desativada.
+  if (
+    previousColorCode !== undefined &&
+    normalize(previousColorCode) === code
+  ) {
+    return;
+  }
+
+  if (!color) {
+    throw new Error(
+      `A cor ${code} não está cadastrada no catálogo COLORS.`
+    );
+  }
+
+  if (!color.active) {
+    throw new Error(
+      `A cor ${code} está desativada no catálogo COLORS.`
+    );
+  }
 }
 
 function validateFields(data: PartImportRecord): void {
@@ -63,9 +100,17 @@ function validatePart(
 ): void {
   validateFields(data);
 
-  // Chave única: Part Number + Color Code
+  const existing = existingId
+    ? getParts().find(part => part.id === existingId)
+    : undefined;
+
+  validateColor(
+    data.color_code,
+    existing?.color_code
+  );
+
   const duplicate = getParts().find(
-    (part) =>
+    part =>
       part.id !== existingId &&
       normalize(part.part_number) ===
         normalize(data.part_number) &&
@@ -258,6 +303,9 @@ export function importParts(
     };
 
     const existingIndex = indexByKey.get(key);
+    if (existingIndex === undefined) {
+  validateColor(normalized.color_code);
+}
 
     if (existingIndex === undefined) {
       parts.push({
