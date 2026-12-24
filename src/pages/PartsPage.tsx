@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Part } from "../models/Part";
+import { getColors } from "../repositories/colorRepository";
 
 import {
   getParts,
@@ -47,6 +48,7 @@ function compareText(a: string, b: string): number {
 export default function PartsPage() {
   const [parts, setParts] = useState<Part[]>([]);
   const [search, setSearch] = useState("");
+  const [availableColors, setAvailableColors] = useState(getColors);
 
   const [showForm, setShowForm] = useState(false);
 
@@ -627,18 +629,38 @@ export default function PartsPage() {
                 />
               </label>
 
-              <label>
-                Código de cor
-                <input
-                  value={form.color_code}
-                  onChange={e =>
-                    setForm({
-                      ...form,
-                      color_code: e.target.value
-                    })
-                  }
-                />
-              </label>
+             <label>
+  Código de cor
+
+  <select
+    value={form.color_code}
+    onChange={e =>
+      setForm({
+        ...form,
+        color_code: e.target.value
+      })
+    }
+  >
+    <option value="">
+      Sem cor
+    </option>
+
+    {availableColors
+      .filter(color =>
+        color.active ||
+        color.color_code === form.color_code
+      )
+      .map(color => (
+        <option
+          key={color.id}
+          value={color.color_code}
+        >
+          {color.color_code} · {color.color_name}
+          {!color.active ? " (Inativa)" : ""}
+        </option>
+      ))}
+  </select>
+</label>
 
               <label>
                 Versão
