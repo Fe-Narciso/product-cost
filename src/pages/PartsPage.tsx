@@ -80,27 +80,32 @@ export default function PartsPage() {
     }
   }
 
-  function openNew() {
-    setForm({ ...emptyForm });
-    setEditingId(null);
-    setError("");
-    setShowForm(true);
-  }
+function openNew() {
+  setAvailableColors(getColors());
+  setForm({ ...emptyForm });
+  setEditingId(null);
+  setError("");
+  setNotice("");
+  setShowForm(true);
+}
 
-  function openEdit(part: Part) {
-    setForm({
-      slim: part.slim,
-      part_number: part.part_number,
-      part_name: part.part_name,
-      color_code: part.color_code,
-      ver: part.ver,
-      active: part.active
-    });
+function openEdit(part: Part) {
+  setAvailableColors(getColors());
 
-    setEditingId(part.id);
-    setError("");
-    setShowForm(true);
-  }
+  setForm({
+    slim: part.slim,
+    part_number: part.part_number,
+    part_name: part.part_name,
+    color_code: part.color_code,
+    ver: part.ver,
+    active: part.active
+  });
+
+  setEditingId(part.id);
+  setError("");
+  setNotice("");
+  setShowForm(true);
+}
 
   function handleSave(event: React.FormEvent) {
     event.preventDefault();
