@@ -3,11 +3,13 @@ import PartsPage from "./pages/PartsPage";
 import CostTypesPage from "./pages/CostTypesPage";
 import VehiclesPage from "./pages/VehiclesPage";
 import PartsImport from "./components/PartsImport";
+import ColorsPage from "./pages/ColorsPage";
 
 type ModuleId =
   | "dashboard"
   | "vehicles"
   | "parts"
+  | "colors"
   | "costTypes"
   | "quotations"
   | "closings"
@@ -43,6 +45,13 @@ const modules: AppModule[] = [
     icon: "▦",
     status: "development",
   },
+  {
+  id: "colors",
+  title: "Cores",
+  description: "Catálogo e gerenciamento de cores.",
+  icon: "◈",
+  status: "development",
+},
   {
     id: "costTypes",
     title: "Estruturas de custo",
@@ -143,6 +152,8 @@ export default function App() {
     <PartsImport onImported={() => setPartsVersion((v) => v + 1)} />
     <PartsPage key={partsVersion} />
   </>
+) : activeModule === "colors" ? (
+  <ColorsPage />
 ) : activeModule === "costTypes" ? (
   <CostTypesPage />
 ) : (
