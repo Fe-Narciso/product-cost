@@ -809,12 +809,13 @@ function refresh() {
             <thead>
               <tr>
                 {[
-                  "Modelo",
-                  "Tipo",
-                  "Versão",
-                  "Status",
-                  "Ações"
-                ].map(h => (
+  "Modelo",
+  "Tipo",
+  "Versão",
+  "Cor",
+  "Status",
+  "Ações"
+].map(h => (
                   <th key={h} style={tableHeadStyle}>
                     {h}
                   </th>
@@ -836,6 +837,21 @@ function refresh() {
                   <td style={tableCellStyle}>{v.model}</td>
                   <td style={tableCellStyle}>{v.type}</td>
                   <td style={tableCellStyle}>{v.version}</td>
+                  <td style={tableCellStyle}>
+  {v.color_code
+    ? (
+      availableColors.find(
+        color => color.color_code === v.color_code
+      )
+        ? `${v.color_code} · ${
+            availableColors.find(
+              color => color.color_code === v.color_code
+            )?.color_name
+          }`
+        : v.color_code
+    )
+    : "-"}
+</td>
 
                   <td style={tableCellStyle}>
                     <span
@@ -884,12 +900,15 @@ function refresh() {
                         style={smallButton}
                         onClick={() => {
                           setEditingVehicle(v.id);
-                          setVehicleForm({
-                            model: v.model,
-                            type: v.type,
-                            version: v.version,
-                            active: v.active
-                          });
+                         setAvailableColors(getColors());
+
+setVehicleForm({
+  model: v.model,
+  type: v.type,
+  version: v.version,
+  color_code: v.color_code ?? "",
+  active: v.active
+});
                         }}
                       >
                         Editar
