@@ -1,6 +1,9 @@
 import { useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
+
 import type { Vehicle } from "../models/Cars";
 import type { BomItem } from "../models/BomItem";
+
 import { getParts } from "../repositories/partRepository";
 
 import {
@@ -35,10 +38,15 @@ function calculateSource(
   itemSfx: string,
   tree: string
 ): string {
-  return [sec, itemSfx, tree].map(x => x.trim()).join("|");
+  return [sec, itemSfx, tree]
+    .map(x => x.trim())
+    .join("|");
 }
 
-function emptyBom(vehicle_id: string, parent?: BomItem): BomInput {
+function emptyBom(
+  vehicle_id: string,
+  parent?: BomItem
+): BomInput {
   const sec = parent?.sec ?? "";
   const item_sfx = parent?.item_sfx ?? "";
 
@@ -70,22 +78,6 @@ function emptyBom(vehicle_id: string, parent?: BomItem): BomInput {
   };
 }
 
-const fieldStyle: React.CSSProperties = {
-  padding: "9px",
-  border: "1px solid #cbd5e1",
-  borderRadius: 7,
-  width: "100%",
-  minWidth: 0
-};
-
-const panelStyle: React.CSSProperties = {
-  background: "white",
-  border: "1px solid #e2e8f0",
-  borderRadius: 14,
-  padding: 20,
-  marginBottom: 18
-};
-
 function text(value: string | null): string {
   return value ?? "";
 }
@@ -94,23 +86,149 @@ function optional(value: string): string | null {
   return value.trim() || null;
 }
 
-function numeric(value: string, nullable = false): number | null {
+function numeric(
+  value: string,
+  nullable = false
+): number | null {
   if (nullable && !value.trim()) return null;
   return Number(value);
+}
+
+const colors = {
+  primary: "#6752b8",
+  primaryDark: "#514095",
+  primaryLight: "#eeeafb",
+  background: "#f5f6fb",
+  white: "#ffffff",
+  border: "#e3e7ef",
+  text: "#27324b",
+  muted: "#778298",
+  soft: "#f8f9fc",
+  danger: "#b91c1c"
+};
+
+const panelStyle: CSSProperties = {
+  background: colors.white,
+  border: `1px solid ${colors.border}`,
+  borderRadius: 12,
+  padding: 18,
+  marginBottom: 16,
+  boxShadow: "0 2px 10px rgba(30,40,80,0.035)"
+};
+
+const fieldStyle: CSSProperties = {
+  padding: "8px 10px",
+  border: "1px solid #dbe0eb",
+  borderRadius: 7,
+  width: "100%",
+  minWidth: 0,
+  fontSize: 12,
+  boxSizing: "border-box",
+  background: "#fff",
+  color: colors.text
+};
+
+const buttonStyle: CSSProperties = {
+  border: `1px solid ${colors.border}`,
+  background: "#fff",
+  color: colors.text,
+  padding: "7px 11px",
+  borderRadius: 7,
+  fontSize: 12,
+  fontWeight: 500,
+  cursor: "pointer",
+  whiteSpace: "nowrap"
+};
+
+const primaryButton: CSSProperties = {
+  ...buttonStyle,
+  background: colors.primary,
+  borderColor: colors.primary,
+  color: "#fff"
+};
+
+const smallButton: CSSProperties = {
+  ...buttonStyle,
+  padding: "4px 7px",
+  fontSize: 11
+};
+
+const automaticStyle: CSSProperties = {
+  ...fieldStyle,
+  background: "#f1f3f8",
+  color: "#64748b"
+};
+
+const labelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+  fontSize: 11,
+  fontWeight: 600,
+  color: "#526079"
+};
+
+const tableHeadStyle: CSSProperties = {
+  padding: "10px 9px",
+  fontSize: 11,
+  textAlign: "left",
+  color: "#64748b",
+  background: "#f8f9fc",
+  borderBottom: "1px solid #e3e7ef",
+  whiteSpace: "nowrap",
+  position: "sticky",
+  top: 0,
+  zIndex: 2
+};
+
+const tableCellStyle: CSSProperties = {
+  padding: "6px 9px",
+  fontSize: 12,
+  borderBottom: "1px solid #edf0f5",
+  verticalAlign: "middle",
+  height: 34
+};
+
+function groupKey(sec: string, itemSfx?: string): string {
+  return itemSfx === undefined
+    ? JSON.stringify(["SEC", sec])
+    : JSON.stringify(["SFX", sec, itemSfx]);
+}
+
+function compareItems(a: BomItem, b: BomItem): number {
+  return (
+    a.tree.localeCompare(b.tree, undefined, { numeric: true }) ||
+    a.part_number.localeCompare(b.part_number) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 export default function VehiclesPage() {
   const [parts] = useState(getParts);
   const [vehicles, setVehicles] = useState<Vehicle[]>(getVehicles);
   const [items, setItems] = useState<BomItem[]>(getBomItems);
+
   const [selected, setSelected] = useState("");
+
   const [vehicleForm, setVehicleForm] = useState(emptyVehicle);
-  const [editingVehicle, setEditingVehicle] = useState<string | null>(null);
+  const [editingVehicle, setEditingVehicle] =
+    useState<string | null>(null);
+
   const [bomForm, setBomForm] = useState<BomInput | null>(null);
-  const [editingBom, setEditingBom] = useState<string | null>(null);
+  const [editingBom, setEditingBom] =
+    useState<string | null>(null);
+
   const [filter, setFilter] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [diagnostics, setDiagnostics] = useState<BomDiagnostic[]>([]);
+
+  const [collapsedPieces, setCollapsedPieces] =
+    useState<Set<string>>(new Set());
+
+  const [collapsedGroups, setCollapsedGroups] =
+    useState<Set<string>>(new Set());
+
+  const [diagnostics, setDiagnostics] =
+    useState<BomDiagnostic[]>([]);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -123,19 +241,32 @@ export default function VehiclesPage() {
     try {
       setError("");
       setNotice("");
+
       action();
       refresh();
+
       setDiagnostics([]);
       setNotice("Alterações salvas neste navegador.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro inesperado.");
+      setError(
+        e instanceof Error ? e.message : "Erro inesperado."
+      );
     }
   }
 
-  const vehicleItems = items.filter(x => x.vehicle_id === selected);
-  const selectedVehicle = vehicles.find(x => x.id === selected);
+  const vehicleItems = items.filter(
+    x => x.vehicle_id === selected
+  );
 
-  function saveVehicle(e: React.FormEvent) {
+  const selectedVehicle = vehicles.find(
+    x => x.id === selected
+  );
+
+  const byId = new Map(
+    vehicleItems.map(x => [x.id, x])
+  );
+
+  function saveVehicle(e: FormEvent) {
     e.preventDefault();
 
     run(() => {
@@ -149,8 +280,9 @@ export default function VehiclesPage() {
     });
   }
 
-  function saveBom(e: React.FormEvent) {
+  function saveBom(e: FormEvent) {
     e.preventDefault();
+
     if (!bomForm) return;
 
     run(() => {
@@ -180,7 +312,9 @@ export default function VehiclesPage() {
       : "";
 
     const sec = parent ? parent.sec : input.sec;
-    const item_sfx = parent ? parent.item_sfx : input.item_sfx;
+    const item_sfx = parent
+      ? parent.item_sfx
+      : input.item_sfx;
 
     const l1_part_number = parent
       ? parent.l1_part_number
@@ -211,8 +345,6 @@ export default function VehiclesPage() {
     });
   }
 
-  // Atualização explícita de todos os campos automáticos
-  // ao selecionar uma peça, inclusive para nível 1.
   function selectPart(id: string) {
     const part = parts.find(p => p.id === id);
 
@@ -237,7 +369,9 @@ export default function VehiclesPage() {
         : partNumber;
 
       const sec = parent ? parent.sec : prev.sec;
-      const itemSfx = parent ? parent.item_sfx : prev.item_sfx;
+      const itemSfx = parent
+        ? parent.item_sfx
+        : prev.item_sfx;
 
       return {
         ...prev,
@@ -283,6 +417,7 @@ export default function VehiclesPage() {
   function openEdit(item: BomItem) {
     const { id, ...rest } = item;
     void id;
+
     setEditingBom(item.id);
     setBomForm(rest);
   }
@@ -308,9 +443,90 @@ export default function VehiclesPage() {
     }
   }
 
-  const byId = new Map(vehicleItems.map(x => [x.id, x]));
+  function togglePiece(id: string) {
+    setCollapsedPieces(prev => {
+      const next = new Set(prev);
+
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+
+      return next;
+    });
+  }
+
+  function toggleGroup(key: string) {
+    setCollapsedGroups(prev => {
+      const next = new Set(prev);
+
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+
+      return next;
+    });
+  }
+
+  // Organiza os registros por SEC e ITEM_SFX.
+  const sections = new Map<
+    string,
+    Map<string, BomItem[]>
+  >();
+
+  for (const item of vehicleItems) {
+    const sec = item.sec.trim();
+    const sfx = item.item_sfx.trim();
+
+    if (!sections.has(sec)) {
+      sections.set(sec, new Map());
+    }
+
+    const subgroups = sections.get(sec)!;
+
+    if (!subgroups.has(sfx)) {
+      subgroups.set(sfx, []);
+    }
+
+    subgroups.get(sfx)!.push(item);
+  }
+
+  // Pesquisa global. Durante a pesquisa, os grupos
+  // são exibidos mesmo quando estavam recolhidos.
+  const search = filter.trim().toLowerCase();
+  const isSearching = search.length > 0;
+
+  const matching = new Set<string>();
+
+  for (const item of vehicleItems) {
+    const matches =
+      !isSearching ||
+      [
+        item.tree,
+        item.part_number,
+        item.part_name,
+        item.source_id,
+        item.sec,
+        item.item_sfx
+      ].some(value =>
+        value.toLowerCase().includes(search)
+      );
+
+    if (!matches) continue;
+
+    matching.add(item.id);
+
+    // Inclui os ancestrais para preservar o contexto.
+    let parent = item.parent_id;
+    const visited = new Set<string>();
+
+    while (parent && !visited.has(parent)) {
+      visited.add(parent);
+      matching.add(parent);
+      parent = byId.get(parent)?.parent_id ?? null;
+    }
+  }
 
   function ancestorsVisible(item: BomItem): boolean {
+    if (isSearching) return true;
+
     let current = item;
     const visited = new Set<string>();
 
@@ -320,13 +536,11 @@ export default function VehiclesPage() {
       if (visited.has(parentId)) return false;
       visited.add(parentId);
 
-      if (collapsed.has(parentId)) return false;
+      if (collapsedPieces.has(parentId)) return false;
 
       const parent = byId.get(parentId);
 
-      if (!parent) {
-        return true;
-      }
+      if (!parent) return true;
 
       current = parent;
     }
@@ -334,63 +548,156 @@ export default function VehiclesPage() {
     return true;
   }
 
-  const search = filter.trim().toLowerCase();
-  const matching = new Set<string>();
+  // Ordenação hierárquica: pai antes dos filhos.
+  function orderGroup(groupItems: BomItem[]): BomItem[] {
+    const groupIds = new Set(groupItems.map(x => x.id));
 
-  for (const item of vehicleItems) {
-    const matches =
-      !search ||
-      [
-        item.tree,
-        item.part_number,
-        item.part_name,
-        item.source_id,
-        item.sec,
-        item.item_sfx
-      ].some(value => value.toLowerCase().includes(search));
+    const children = new Map<string, BomItem[]>();
 
-    if (!matches) continue;
+    for (const item of groupItems) {
+      if (
+        item.parent_id &&
+        groupIds.has(item.parent_id)
+      ) {
+        const list = children.get(item.parent_id) ?? [];
+        list.push(item);
+        children.set(item.parent_id, list);
+      }
+    }
 
-    matching.add(item.id);
+    for (const list of children.values()) {
+      list.sort(compareItems);
+    }
 
-    let parent = item.parent_id;
+    const roots = groupItems
+      .filter(x =>
+        !x.parent_id || !groupIds.has(x.parent_id)
+      )
+      .sort(compareItems);
+
+    const result: BomItem[] = [];
     const visited = new Set<string>();
 
-    while (parent && !visited.has(parent)) {
-      matching.add(parent);
-      visited.add(parent);
-      parent = byId.get(parent)?.parent_id ?? null;
+    function visit(item: BomItem) {
+      if (visited.has(item.id)) return;
+
+      visited.add(item.id);
+      result.push(item);
+
+      for (const child of children.get(item.id) ?? []) {
+        visit(child);
+      }
+    }
+
+    for (const root of roots) visit(root);
+
+    // Preserva registros com vínculos inconsistentes.
+    for (const item of [...groupItems].sort(compareItems)) {
+      visit(item);
+    }
+
+    return result;
+  }
+
+  const allGroupKeys: string[] = [];
+
+  for (const [sec, subgroups] of sections) {
+    allGroupKeys.push(groupKey(sec));
+
+    for (const sfx of subgroups.keys()) {
+      allGroupKeys.push(groupKey(sec, sfx));
     }
   }
 
-  const visible = [...vehicleItems]
-    .filter(item =>
-      matching.has(item.id) &&
-      (search || ancestorsVisible(item))
-    )
-    .sort((a, b) =>
-      a.tree.localeCompare(b.tree, undefined, { numeric: true }) ||
-      a.level - b.level
+  function expandAll() {
+    setCollapsedPieces(new Set());
+    setCollapsedGroups(new Set());
+  }
+
+  function collapseAll() {
+    setCollapsedPieces(
+      new Set(vehicleItems.map(x => x.id))
     );
+
+    setCollapsedGroups(new Set(allGroupKeys));
+  }
+
+  const rootCount = vehicleItems.filter(
+    x => !x.parent_id
+  ).length;
+
+  const maxLevel = vehicleItems.reduce(
+    (max, item) => Math.max(max, item.level),
+    0
+  );
 
   const hasParent = Boolean(bomForm?.parent_id);
 
   return (
-    <div>
+    <div
+      style={{
+        background: colors.background,
+        padding: 14,
+        borderRadius: 12,
+        color: colors.text,
+        fontFamily: "Arial, sans-serif",
+        fontSize: 12
+      }}
+    >
+      <style>
+        {`
+          .bom-table tbody tr:hover {
+            background: #f8f7ff;
+          }
+
+          .bom-action:hover {
+            background: #eeeafb !important;
+            color: #514095 !important;
+          }
+
+          .bom-group-button:hover {
+            filter: brightness(0.985);
+          }
+
+          .bom-table button:focus-visible,
+          .bom-group-button:focus-visible {
+            outline: 2px solid #6752b8;
+            outline-offset: 2px;
+          }
+
+          .bom-table {
+            border-spacing: 0;
+            border-collapse: collapse;
+            width: 100%;
+          }
+        `}
+      </style>
+
+      {/* CADASTRO DE VEÍCULOS */}
+
       <section style={panelStyle}>
-        <h3>Veículos</h3>
+        <h3
+          style={{
+            margin: "0 0 15px",
+            fontSize: 16,
+            color: colors.text
+          }}
+        >
+          Veículos
+        </h3>
 
         <form
           onSubmit={saveVehicle}
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit,minmax(160px,1fr))",
             gap: 10,
             alignItems: "end"
           }}
         >
           {(["model", "type", "version"] as const).map(k => (
-            <label key={k}>
+            <label key={k} style={labelStyle}>
               {{
                 model: "Modelo",
                 type: "Tipo",
@@ -411,7 +718,13 @@ export default function VehiclesPage() {
             </label>
           ))}
 
-          <label>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6
+            }}
+          >
             <input
               type="checkbox"
               checked={vehicleForm.active}
@@ -420,18 +733,21 @@ export default function VehiclesPage() {
                   ...p,
                   active: e.target.checked
                 }))
-              />
-              {" "}
-              Ativo
+              }
+            />
+            Ativo
           </label>
 
-          <button type="submit">
-            {editingVehicle ? "Salvar veículo" : "Cadastrar veículo"}
+          <button type="submit" style={primaryButton}>
+            {editingVehicle
+              ? "Salvar veículo"
+              : "Cadastrar veículo"}
           </button>
 
           {editingVehicle && (
             <button
               type="button"
+              style={buttonStyle}
               onClick={() => {
                 setEditingVehicle(null);
                 setVehicleForm(emptyVehicle);
@@ -442,15 +758,26 @@ export default function VehiclesPage() {
           )}
         </form>
 
-        <div style={{ overflowX: "auto", marginTop: 18 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div
+          style={{
+            overflowX: "auto",
+            marginTop: 16
+          }}
+        >
+          <table className="bom-table">
             <thead>
               <tr>
-                <th>Modelo</th>
-                <th>Tipo</th>
-                <th>Versão</th>
-                <th>Status</th>
-                <th>Ações</th>
+                {[
+                  "Modelo",
+                  "Tipo",
+                  "Versão",
+                  "Status",
+                  "Ações"
+                ].map(h => (
+                  <th key={h} style={tableHeadStyle}>
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
 
@@ -459,54 +786,84 @@ export default function VehiclesPage() {
                 <tr
                   key={v.id}
                   style={{
-                    background: selected === v.id ? "#eff6ff" : "transparent"
+                    background:
+                      selected === v.id
+                        ? "#f0edfb"
+                        : "white"
                   }}
                 >
-                  <td>{v.model}</td>
-                  <td>{v.type}</td>
-                  <td>{v.version}</td>
-                  <td>{v.active ? "Ativo" : "Inativo"}</td>
+                  <td style={tableCellStyle}>{v.model}</td>
+                  <td style={tableCellStyle}>{v.type}</td>
+                  <td style={tableCellStyle}>{v.version}</td>
 
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelected(v.id);
-                        setBomForm(null);
-                        setDiagnostics([]);
-                        setCollapsed(new Set());
+                  <td style={tableCellStyle}>
+                    <span
+                      style={{
+                        padding: "3px 7px",
+                        borderRadius: 5,
+                        fontSize: 10,
+                        background: v.active
+                          ? "#e7f6ee"
+                          : "#f1f2f5",
+                        color: v.active
+                          ? "#23734b"
+                          : "#778298"
                       }}
                     >
-                      Abrir BOM
-                    </button>
+                      {v.active ? "Ativo" : "Inativo"}
+                    </span>
+                  </td>
 
-                    {" "}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingVehicle(v.id);
-                        setVehicleForm({
-                          model: v.model,
-                          type: v.type,
-                          version: v.version,
-                          active: v.active
-                        });
+                  <td style={tableCellStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 5,
+                        flexWrap: "wrap"
                       }}
                     >
-                      Editar
-                    </button>
+                      <button
+                        type="button"
+                        style={smallButton}
+                        onClick={() => {
+                          setSelected(v.id);
+                          setBomForm(null);
+                          setEditingBom(null);
+                          setDiagnostics([]);
+                          setCollapsedPieces(new Set());
+                          setCollapsedGroups(new Set());
+                          setFilter("");
+                        }}
+                      >
+                        Abrir BOM
+                      </button>
 
-                    {" "}
+                      <button
+                        type="button"
+                        style={smallButton}
+                        onClick={() => {
+                          setEditingVehicle(v.id);
+                          setVehicleForm({
+                            model: v.model,
+                            type: v.type,
+                            version: v.version,
+                            active: v.active
+                          });
+                        }}
+                      >
+                        Editar
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        run(() => toggleVehicleActive(v.id))
-                      }
-                    >
-                      {v.active ? "Desativar" : "Ativar"}
-                    </button>
+                      <button
+                        type="button"
+                        style={smallButton}
+                        onClick={() =>
+                          run(() => toggleVehicleActive(v.id))
+                        }
+                      >
+                        {v.active ? "Desativar" : "Ativar"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -515,350 +872,762 @@ export default function VehiclesPage() {
         </div>
       </section>
 
+      {/* BOM */}
+
       {selectedVehicle && (
         <section style={panelStyle}>
-          <h3>
-            BOM: {selectedVehicle.model} / {selectedVehicle.version}
-          </h3>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+              marginBottom: 14
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  color: colors.muted,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: 1,
+                  marginBottom: 5
+                }}
+              >
+                BILL OF MATERIALS
+              </div>
 
-          <p style={{ color: "#64748b" }}>
-            Quantidades já aplicadas ao veículo.
-            TREE é a posição física; não define fornecimento
-            ou cobertura de custo.
-          </p>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: 20,
+                  color: colors.text
+                }}
+              >
+                {selectedVehicle.model}
+                {" / "}
+                {selectedVehicle.version}
+              </h2>
+
+              <div
+                style={{
+                  marginTop: 5,
+                  fontSize: 11,
+                  color: colors.muted
+                }}
+              >
+                Estrutura de peças aplicada ao veículo
+              </div>
+            </div>
+
+            <button
+              type="button"
+              style={primaryButton}
+              onClick={openNewRoot}
+            >
+              + Nova ocorrência raiz
+            </button>
+          </div>
+
+          {/* INDICADORES */}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit,minmax(110px,1fr))",
+              gap: 9,
+              marginBottom: 16
+            }}
+          >
+            {[
+              ["Ocorrências", vehicleItems.length],
+              ["Seções", sections.size],
+              ["Raízes", rootCount],
+              ["Níveis", maxLevel]
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                style={{
+                  background: "#f8f9fc",
+                  border: "1px solid #edf0f5",
+                  borderRadius: 8,
+                  padding: "10px 12px"
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 10,
+                    color: colors.muted
+                  }}
+                >
+                  {label}
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 700,
+                    marginTop: 3
+                  }}
+                >
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* BARRA DE FERRAMENTAS */}
 
           <div
             style={{
               display: "flex",
-              gap: 10,
+              alignItems: "center",
               flexWrap: "wrap",
-              marginBottom: 12
+              gap: 8,
+              marginBottom: 14
             }}
           >
             <input
               aria-label="Pesquisar BOM"
-              placeholder="Pesquisar TREE, peça, descrição ou origem"
+              placeholder="Pesquisar PN, nome, TREE, SEC..."
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              style={{ ...fieldStyle, maxWidth: 400 }}
+              style={{
+                ...fieldStyle,
+                flex: "1 1 240px",
+                maxWidth: 440
+              }}
             />
-
-            <button type="button" onClick={openNewRoot}>
-              Nova ocorrência raiz
-            </button>
 
             <button
               type="button"
-              onClick={() => setCollapsed(new Set())}
+              style={buttonStyle}
+              onClick={expandAll}
             >
               Expandir tudo
             </button>
 
-            <button type="button" onClick={inspectHierarchy}>
+            <button
+              type="button"
+              style={buttonStyle}
+              onClick={collapseAll}
+            >
+              Recolher tudo
+            </button>
+
+            <button
+              type="button"
+              style={buttonStyle}
+              onClick={inspectHierarchy}
+            >
               Verificar hierarquia
             </button>
           </div>
 
+          {/* DIAGNÓSTICO */}
+
           {diagnostics.length > 0 && (
             <div
               style={{
-                padding: 12,
                 background: "#fff7ed",
                 border: "1px solid #fdba74",
                 borderRadius: 8,
-                marginBottom: 12
+                padding: 12,
+                marginBottom: 14
               }}
             >
-              <strong>Inconsistências encontradas</strong>
+              <strong>
+                Inconsistências encontradas
+              </strong>
 
               <ul>
                 {diagnostics.map((d, index) => (
                   <li key={`${d.id}-${index}`}>
-                    <strong>{d.tree}</strong>
-                    {" - "}
-                    {d.issue}
+                    {d.tree}: {d.issue}
 
                     {d.suggestedParentId && (
                       <>
                         {" "}
-                        Pai sugerido:{" "}
-                        {byId.get(d.suggestedParentId)?.tree}
+                        Pai sugerido:
+                        {" "}
+                        {byId.get(d.suggestedParentId)?.part_number}
                       </>
                     )}
                   </li>
                 ))}
               </ul>
 
-              <p>
+              <p style={{ fontSize: 11 }}>
                 A verificação não altera os dados.
-                Utilize Editar para corrigir os vínculos identificados.
+                Utilize Editar para corrigir os vínculos.
               </p>
             </div>
           )}
 
-          <div style={{ overflowX: "auto" }}>
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontSize: 13
-              }}
-            >
-              <thead>
-                <tr>
-                  <th style={{ textAlign: "left" }}>TREE / Peça</th>
-                  <th>Quantidade aplicada</th>
-                  <th>SHARE (%)</th>
-                  <th>SEC / ITEM_SFX</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
+          {/* LISTA AGRUPADA */}
 
-              <tbody>
-                {visible.map(item => {
-                  const children = vehicleItems.some(
-                    x => x.parent_id === item.id
-                  );
+          {[...sections.entries()]
+            .sort(([a], [b]) =>
+              a.localeCompare(b, undefined, { numeric: true })
+            )
+            .map(([sec, subgroups]) => {
+              const secKey = groupKey(sec);
 
-                  return (
-                    <tr
-                      key={item.id}
-                      style={{ borderTop: "1px solid #e2e8f0" }}
+              const secCount = [...subgroups.values()]
+                .reduce((sum, list) => sum + list.length, 0);
+
+              const secMatches = [...subgroups.values()]
+                .some(list =>
+                  list.some(x => matching.has(x.id))
+                );
+
+              if (!secMatches) return null;
+
+              const secClosed =
+                !isSearching &&
+                collapsedGroups.has(secKey);
+
+              return (
+                <div
+                  key={secKey}
+                  style={{
+                    border: "1px solid #e0e4ef",
+                    borderRadius: 9,
+                    overflow: "hidden",
+                    marginBottom: 10,
+                    background: "#fff"
+                  }}
+                >
+                  {/* CABEÇALHO SEC */}
+
+                  <button
+                    type="button"
+                    className="bom-group-button"
+                    aria-expanded={!secClosed}
+                    onClick={() => toggleGroup(secKey)}
+                    style={{
+                      width: "100%",
+                      border: 0,
+                      cursor: "pointer",
+                      background: "#eae6fb",
+                      padding: "11px 13px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 9,
+                      textAlign: "left",
+                      color: "#44358c",
+                      fontSize: 12
+                    }}
+                  >
+                    <span style={{ width: 14 }}>
+                      {secClosed ? "▸" : "▾"}
+                    </span>
+
+                    <strong>
+                      SEC {sec || "(sem SEC)"}
+                    </strong>
+
+                    <span
+                      style={{
+                        marginLeft: "auto",
+                        fontSize: 10,
+                        background: "#fff",
+                        borderRadius: 12,
+                        padding: "3px 9px",
+                        color: "#6752b8"
+                      }}
                     >
-                      <td
-                        style={{
-                          padding: "10px 4px",
-                          paddingLeft:
-                            Math.min(item.level - 1, 12) * 18 + 4
-                        }}
-                      >
-                        {children && (
-                          <button
-                            type="button"
-                            aria-label={
-                              collapsed.has(item.id)
-                                ? "Expandir"
-                                : "Recolher"
-                            }
-                            onClick={() =>
-                              setCollapsed(prev => {
-                                const next = new Set(prev);
+                      {secCount} peças
+                    </span>
+                  </button>
 
-                                if (next.has(item.id)) {
-                                  next.delete(item.id);
-                                } else {
-                                  next.add(item.id);
-                                }
+                  {!secClosed &&
+                    [...subgroups.entries()]
+                      .sort(([a], [b]) =>
+                        a.localeCompare(
+                          b,
+                          undefined,
+                          { numeric: true }
+                        )
+                      )
+                      .map(([sfx, groupItems]) => {
+                        const sfxKey = groupKey(sec, sfx);
 
-                                return next;
-                              })
-                            }
-                          >
-                            {collapsed.has(item.id) ? "+" : "−"}
-                          </button>
-                        )}
+                        const groupMatches = groupItems.some(
+                          x => matching.has(x.id)
+                        );
 
-                        {" "}
-                        <strong>{item.tree}</strong>
-                        {" · "}
-                        {item.part_number}
-                        <br />
+                        if (!groupMatches) return null;
 
-                        <span style={{ color: "#64748b" }}>
-                          {item.part_name}
-                        </span>
-                      </td>
+                        const sfxClosed =
+                          !isSearching &&
+                          collapsedGroups.has(sfxKey);
 
-                      <td style={{ textAlign: "center" }}>
-                        {item.quantity}
-                      </td>
+                        const ordered = orderGroup(groupItems);
 
-                      <td style={{ textAlign: "center" }}>
-                        {item.share ?? "-"}
-                      </td>
+                        const groupIds = new Set(
+                          groupItems.map(x => x.id)
+                        );
 
-                      <td style={{ textAlign: "center" }}>
-                        {item.sec} / {item.item_sfx}
-                      </td>
+                        return (
+                          <div key={sfxKey}>
+                            {/* CABEÇALHO ITEM_SFX */}
 
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        <button
-                          type="button"
-                          onClick={() => openNewChild(item)}
-                        >
-                          + Filho
-                        </button>
+                            <button
+                              type="button"
+                              className="bom-group-button"
+                              aria-expanded={!sfxClosed}
+                              onClick={() => toggleGroup(sfxKey)}
+                              style={{
+                                width: "100%",
+                                border: 0,
+                                borderTop: "1px solid #e5e3f1",
+                                background: "#f5f3fc",
+                                padding: "9px 15px",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 9,
+                                cursor: "pointer",
+                                color: "#51476e",
+                                fontSize: 11,
+                                textAlign: "left"
+                              }}
+                            >
+                              <span style={{ width: 14 }}>
+                                {sfxClosed ? "▸" : "▾"}
+                              </span>
 
-                        {" "}
+                              <strong>
+                                ITEM_SFX {sfx || "(sem ITEM_SFX)"}
+                              </strong>
 
-                        <button
-                          type="button"
-                          onClick={() => openEdit(item)}
-                        >
-                          Editar
-                        </button>
+                              <span
+                                style={{
+                                  marginLeft: "auto",
+                                  color: colors.muted,
+                                  fontSize: 10
+                                }}
+                              >
+                                {groupItems.length} ocorrências
+                              </span>
+                            </button>
 
-                        {" "}
+                            {!sfxClosed && (
+                              <div style={{ overflowX: "auto" }}>
+                                <table
+                                  className="bom-table"
+                                  style={{
+                                    minWidth: 680,
+                                    tableLayout: "fixed"
+                                  }}
+                                >
+                                  <colgroup>
+                                    <col style={{ width: "27%" }} />
+                                    <col style={{ width: "31%" }} />
+                                    <col style={{ width: "8%" }} />
+                                    <col style={{ width: "10%" }} />
+                                    <col style={{ width: "24%" }} />
+                                  </colgroup>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm("Excluir esta ocorrência?")
-                            ) {
-                              run(() => deleteBomItem(item.id));
-                            }
-                          }}
-                        >
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                                  <thead>
+                                    <tr>
+                                      <th style={tableHeadStyle}>
+                                        PN
+                                      </th>
+                                      <th style={tableHeadStyle}>
+                                        Nome da peça
+                                      </th>
+                                      <th style={tableHeadStyle}>
+                                        Nível
+                                      </th>
+                                      <th style={tableHeadStyle}>
+                                        Qtd.
+                                      </th>
+                                      <th style={tableHeadStyle}>
+                                        Ações
+                                      </th>
+                                    </tr>
+                                  </thead>
+
+                                  <tbody>
+                                    {ordered
+                                      .filter(item =>
+                                        matching.has(item.id) &&
+                                        ancestorsVisible(item)
+                                      )
+                                      .map(item => {
+                                        const children =
+                                          vehicleItems.some(
+                                            x => x.parent_id === item.id
+                                          );
+
+                                        const closed =
+                                          collapsedPieces.has(item.id);
+
+                                        // Recuo relativo à hierarquia.
+                                        const depth = Math.max(
+                                          0,
+                                          item.level - 1
+                                        );
+
+                                        // Se o pai estiver em outro grupo,
+                                        // o item continua acessível.
+                                        const parentInGroup =
+                                          item.parent_id
+                                            ? groupIds.has(item.parent_id)
+                                            : false;
+
+                                        const indent = parentInGroup
+                                          ? Math.min(depth, 10) * 14
+                                          : 0;
+
+                                        return (
+                                          <tr key={item.id}>
+                                            <td
+                                              style={{
+                                                ...tableCellStyle,
+                                                paddingLeft: 8 + indent,
+                                                whiteSpace: "nowrap"
+                                              }}
+                                            >
+                                              <div
+                                                style={{
+                                                  display: "flex",
+                                                  alignItems: "center",
+                                                  gap: 5,
+                                                  minWidth: 0
+                                                }}
+                                              >
+                                                {children ? (
+                                                  <button
+                                                    type="button"
+                                                    className="bom-action"
+                                                    aria-label={
+                                                      closed
+                                                        ? "Expandir peça"
+                                                        : "Recolher peça"
+                                                    }
+                                                    aria-expanded={
+                                                      isSearching || !closed
+                                                    }
+                                                    onClick={() =>
+                                                      togglePiece(item.id)
+                                                    }
+                                                    style={{
+                                                      width: 20,
+                                                      height: 22,
+                                                      flexShrink: 0,
+                                                      border: 0,
+                                                      borderRadius: 4,
+                                                      background: "#f0edfb",
+                                                      color: colors.primary,
+                                                      cursor: "pointer"
+                                                    }}
+                                                  >
+                                                    {closed && !isSearching
+                                                      ? "+"
+                                                      : "−"}
+                                                  </button>
+                                                ) : (
+                                                  <span
+                                                    style={{
+                                                      width: 20,
+                                                      flexShrink: 0
+                                                    }}
+                                                  />
+                                                )}
+
+                                                <strong
+                                                  title={item.part_number}
+                                                  style={{
+                                                    fontSize: 12,
+                                                    overflow: "hidden",
+                                                    textOverflow: "ellipsis"
+                                                  }}
+                                                >
+                                                  {item.part_number}
+                                                </strong>
+                                              </div>
+                                            </td>
+
+                                            <td
+                                              style={{
+                                                ...tableCellStyle,
+                                                color: "#526079",
+                                                overflow: "hidden",
+                                                textOverflow: "ellipsis",
+                                                whiteSpace: "nowrap"
+                                              }}
+                                              title={item.part_name}
+                                            >
+                                              {item.part_name}
+                                            </td>
+
+                                            <td style={tableCellStyle}>
+                                              <span
+                                                style={{
+                                                  background: "#eef1f7",
+                                                  color: "#61708a",
+                                                  padding: "3px 7px",
+                                                  borderRadius: 5,
+                                                  fontSize: 10
+                                                }}
+                                              >
+                                                {item.level}
+                                              </span>
+                                            </td>
+
+                                            <td
+                                              style={{
+                                                ...tableCellStyle,
+                                                fontVariantNumeric:
+                                                  "tabular-nums"
+                                              }}
+                                            >
+                                              {item.quantity}
+                                            </td>
+
+                                            <td style={tableCellStyle}>
+                                              <div
+                                                style={{
+                                                  display: "flex",
+                                                  gap: 4,
+                                                  whiteSpace: "nowrap"
+                                                }}
+                                              >
+                                                <button
+                                                  type="button"
+                                                  className="bom-action"
+                                                  style={smallButton}
+                                                  onClick={() =>
+                                                    openNewChild(item)
+                                                  }
+                                                >
+                                                  + Filho
+                                                </button>
+
+                                                <button
+                                                  type="button"
+                                                  className="bom-action"
+                                                  style={smallButton}
+                                                  onClick={() =>
+                                                    openEdit(item)
+                                                  }
+                                                >
+                                                  Editar
+                                                </button>
+
+                                                <button
+                                                  type="button"
+                                                  className="bom-action"
+                                                  style={{
+                                                    ...smallButton,
+                                                    color: colors.danger
+                                                  }}
+                                                  onClick={() => {
+                                                    if (
+                                                      window.confirm(
+                                                        "Excluir esta ocorrência?"
+                                                      )
+                                                    ) {
+                                                      run(() =>
+                                                        deleteBomItem(item.id)
+                                                      );
+                                                    }
+                                                  }}
+                                                >
+                                                  Excluir
+                                                </button>
+                                              </div>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                </div>
+              );
+            })}
 
           {vehicleItems.length === 0 && (
-            <p>Nenhuma ocorrência cadastrada.</p>
+            <div
+              style={{
+                textAlign: "center",
+                padding: 35,
+                color: colors.muted
+              }}
+            >
+              Nenhuma ocorrência cadastrada.
+            </div>
           )}
+
+          {vehicleItems.length > 0 &&
+            isSearching &&
+            matching.size === 0 && (
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: 25,
+                  color: colors.muted
+                }}
+              >
+                Nenhuma peça encontrada.
+              </div>
+            )}
         </section>
       )}
 
+      {/* FORMULÁRIO BOM */}
+
       {bomForm && (
         <section style={panelStyle}>
-          <h3>
-            {editingBom ? "Editar ocorrência" : "Nova ocorrência"}
-          </h3>
+          <div
+            style={{
+              borderBottom: `1px solid ${colors.border}`,
+              paddingBottom: 12,
+              marginBottom: 16
+            }}
+          >
+            <h3
+              style={{
+                margin: 0,
+                fontSize: 16
+              }}
+            >
+              {editingBom
+                ? "Editar ocorrência"
+                : "Nova ocorrência"}
+            </h3>
+
+            <p
+              style={{
+                margin: "5px 0 0",
+                color: colors.muted,
+                fontSize: 11
+              }}
+            >
+              Os campos de identificação e hierarquia
+              são calculados automaticamente.
+            </p>
+          </div>
 
           <form
             onSubmit={saveBom}
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit,minmax(190px,1fr))",
               gap: 12
             }}
           >
-            <label>
+            <label style={labelStyle}>
               Peça pai
 
               <select
                 style={fieldStyle}
                 value={bomForm.parent_id ?? ""}
-                onChange={e => selectParent(e.target.value)}
+                onChange={e =>
+                  selectParent(e.target.value)
+                }
               >
-                <option value="">Raiz (nível 1)</option>
+                <option value="">
+                  Raiz (nível 1)
+                </option>
 
                 {vehicleItems
                   .filter(x => x.id !== editingBom)
                   .map(x => (
-                    <option key={x.id} value={x.id}>
-                      {x.tree} · {x.part_number}
+                    <option
+                      key={x.id}
+                      value={x.id}
+                    >
+                      {x.part_number} · {x.part_name}
                     </option>
                   ))}
               </select>
             </label>
 
-            <label>
+            <label style={labelStyle}>
               Peça cadastrada *
 
               <select
                 required
                 style={fieldStyle}
                 value={bomForm.part_id}
-                onChange={e => selectPart(e.target.value)}
+                onChange={e =>
+                  selectPart(e.target.value)
+                }
               >
-                <option value="">Selecione uma peça</option>
+                <option value="">
+                  Selecione uma peça
+                </option>
 
                 {parts.map(part => (
-                  <option key={part.id} value={part.id}>
-                    {part.part_number} · {part.part_name} · {part.color_code}
+                  <option
+                    key={part.id}
+                    value={part.id}
+                  >
+                    {part.part_number} · {part.part_name}
                   </option>
                 ))}
               </select>
             </label>
 
-            <label>
-              SOURCE_ID (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.source_id}
-              />
-            </label>
+            {([
+              ["part_id", "PART_ID"],
+              ["part_number", "PART_NUMBER"],
+              ["part_name", "PART_NAME"],
+              ["slim", "SLIM"],
+              ["tree", "TREE"],
+              ["l1_part_number", "L1_PART_NUMBER"],
+              ["source_id", "SOURCE_ID"]
+            ] as const).map(([key, label]) => (
+              <label key={key} style={labelStyle}>
+                {label} (automático)
 
-            <label>
-              PART_ID (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.part_id}
-              />
-            </label>
+                <input
+                  style={automaticStyle}
+                  readOnly
+                  value={bomForm[key]}
+                />
+              </label>
+            ))}
 
-            <label>
-              PART_NUMBER (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.part_number}
-              />
-            </label>
-
-            <label>
-              PART_NAME (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.part_name}
-              />
-            </label>
-
-            <label>
-              SLIM (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.slim}
-              />
-            </label>
-
-            <label>
-              TREE (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.tree}
-              />
-            </label>
-
-            <label>
-              L1_PART_NUMBER (automático)
-              <input
-                style={fieldStyle}
-                readOnly
-                value={bomForm.l1_part_number}
-              />
-            </label>
-
-            <label>
+            <label style={labelStyle}>
               SEC {hasParent ? "(herdado)" : ""}
+
               <input
-                style={fieldStyle}
+                style={
+                  hasParent ? automaticStyle : fieldStyle
+                }
                 readOnly={hasParent}
                 value={bomForm.sec}
-                onChange={e => setBom("sec", e.target.value)}
+                onChange={e =>
+                  setBom("sec", e.target.value)
+                }
               />
             </label>
 
-            <label>
+            <label style={labelStyle}>
               ITEM_SFX {hasParent ? "(herdado)" : ""}
+
               <input
-                style={fieldStyle}
+                style={
+                  hasParent ? automaticStyle : fieldStyle
+                }
                 readOnly={hasParent}
                 value={bomForm.item_sfx}
-                onChange={e => setBom("item_sfx", e.target.value)}
+                onChange={e =>
+                  setBom("item_sfx", e.target.value)
+                }
               />
             </label>
 
@@ -871,7 +1640,7 @@ export default function VehiclesPage() {
               "loc3",
               "color_indicator"
             ] as const).map(k => (
-              <label key={k}>
+              <label key={k} style={labelStyle}>
                 {k.toUpperCase()}
 
                 <input
@@ -898,8 +1667,9 @@ export default function VehiclesPage() {
               </label>
             ))}
 
-            <label>
+            <label style={labelStyle}>
               Quantidade aplicada *
+
               <input
                 style={fieldStyle}
                 type="number"
@@ -908,13 +1678,17 @@ export default function VehiclesPage() {
                 required
                 value={bomForm.quantity}
                 onChange={e =>
-                  setBom("quantity", Number(e.target.value))
+                  setBom(
+                    "quantity",
+                    Number(e.target.value)
+                  )
                 }
               />
             </label>
 
-            <label>
+            <label style={labelStyle}>
               SHARE (%)
+
               <input
                 style={fieldStyle}
                 type="number"
@@ -923,13 +1697,17 @@ export default function VehiclesPage() {
                 step="any"
                 value={bomForm.share ?? ""}
                 onChange={e =>
-                  setBom("share", numeric(e.target.value, true))
+                  setBom(
+                    "share",
+                    numeric(e.target.value, true)
+                  )
                 }
               />
             </label>
 
-            <label>
+            <label style={labelStyle}>
               Peso (kg)
+
               <input
                 style={fieldStyle}
                 type="number"
@@ -937,48 +1715,59 @@ export default function VehiclesPage() {
                 step="any"
                 value={bomForm.weight_kg ?? ""}
                 onChange={e =>
-                  setBom("weight_kg", numeric(e.target.value, true))
+                  setBom(
+                    "weight_kg",
+                    numeric(e.target.value, true)
+                  )
                 }
               />
             </label>
 
-            <label>
+            <label style={labelStyle}>
               Início de vigência
+
               <input
                 style={fieldStyle}
                 type="date"
                 value={bomForm.begin_date}
                 onChange={e =>
-                  setBom("begin_date", e.target.value)
+                  setBom(
+                    "begin_date",
+                    e.target.value
+                  )
                 }
               />
             </label>
 
-            <label>
+            <label style={labelStyle}>
               Fim de vigência
+
               <input
                 style={fieldStyle}
                 type="date"
                 value={bomForm.end_date ?? ""}
                 onChange={e =>
-                  setBom("end_date", optional(e.target.value))
+                  setBom(
+                    "end_date",
+                    optional(e.target.value)
+                  )
                 }
               />
             </label>
 
             <div
               style={{
+                gridColumn: "1 / -1",
                 display: "flex",
+                justifyContent: "flex-end",
                 gap: 8,
-                alignItems: "end"
+                paddingTop: 14,
+                borderTop: `1px solid ${colors.border}`
               }}
             >
-              <button type="submit">
-                Salvar ocorrência
-              </button>
-
               <button
                 type="button"
+                style={buttonStyle}
                 onClick={() => {
                   setBomForm(null);
                   setEditingBom(null);
@@ -986,27 +1775,46 @@ export default function VehiclesPage() {
               >
                 Cancelar
               </button>
+
+              <button
+                type="submit"
+                style={primaryButton}
+              >
+                Salvar ocorrência
+              </button>
             </div>
           </form>
-
-          <p style={{ fontSize: 12, color: "#64748b" }}>
-            TREE e L1_PART_NUMBER são calculados automaticamente.
-            Filhos herdam SEC e ITEM_SFX.
-            SOURCE_ID utiliza provisoriamente SEC|ITEM_SFX|TREE.
-          </p>
         </section>
       )}
 
       {error && (
-        <p role="alert" style={{ color: "#b91c1c" }}>
+        <div
+          role="alert"
+          style={{
+            padding: 12,
+            background: "#fef2f2",
+            color: colors.danger,
+            borderRadius: 7,
+            marginTop: 10
+          }}
+        >
           {error}
-        </p>
+        </div>
       )}
 
       {notice && (
-        <p role="status" style={{ color: "#166534" }}>
+        <div
+          role="status"
+          style={{
+            padding: 12,
+            background: "#ecfdf5",
+            color: "#166534",
+            borderRadius: 7,
+            marginTop: 10
+          }}
+        >
           {notice}
-        </p>
+        </div>
       )}
     </div>
   );
