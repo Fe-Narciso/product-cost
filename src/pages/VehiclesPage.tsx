@@ -3,6 +3,7 @@ import type { CSSProperties, FormEvent } from "react";
 
 import type { Vehicle } from "../models/Cars";
 import type { BomItem } from "../models/BomItem";
+import { getColors } from "../repositories/colorRepository";
 
 import { getParts } from "../repositories/partRepository";
 
@@ -30,6 +31,7 @@ const emptyVehicle = {
   model: "",
   type: "",
   version: "",
+  color_code: "",
   active: true
 };
 
@@ -205,6 +207,7 @@ function compareItems(a: BomItem, b: BomItem): number {
 
 export default function VehiclesPage() {
   const [parts] = useState(getParts);
+  const [availableColors, setAvailableColors] = useState(getColors);
   const [vehicles, setVehicles] = useState<Vehicle[]>(getVehicles);
   const [items, setItems] = useState<BomItem[]>(getBomItems);
 
@@ -232,10 +235,12 @@ export default function VehiclesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  function refresh() {
-    setVehicles(getVehicles());
-    setItems(getBomItems());
-  }
+function refresh() {
+  setVehicles(getVehicles());
+  setItems(getBomItems());
+  setAvailableColors(getColors());
+}
+
 
   function run(action: () => void) {
     try {
@@ -717,6 +722,42 @@ export default function VehiclesPage() {
               />
             </label>
           ))}
+
+          <label style={labelStyle}>
+  Cor do veículo
+
+  <select
+    style={fieldStyle}
+    value={vehicleForm.color_code}
+    onChange={e =>
+      setVehicleForm(prev => ({
+        ...prev,
+        color_code: e.target.value
+      }))
+    }
+    onFocus={() => setAvailableColors(getColors())}
+  >
+    <option value="">
+      Sem cor
+    </option>
+
+    {availableColors
+      .filter(color =>
+        color.active ||
+        color.color_code === vehicleForm.color_code
+      )
+      .map(color => (
+        <option
+          key={color.id}
+          value={color.color_code}
+        >
+          {color.color_code} · {color.color_name}
+          {!color.active ? " (Inativa)" : ""}
+        </option>
+      ))}
+  </select>
+</label>
+          
 
           <label
             style={{
