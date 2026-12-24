@@ -3,5 +3,6 @@ export interface Vehicle {
   model: string;
   type: string;
   version: string;
+  color_code: string;
   active: boolean;
 }
