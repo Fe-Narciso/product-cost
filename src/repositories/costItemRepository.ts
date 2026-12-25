@@ -345,7 +345,8 @@ export function updateCostItem(
   if (
     original.cost_type_id !== input.cost_type_id ||
     original.costing_type !== input.costing_type ||
-    original.quotation_id !== input.quotation_id
+    original.quotation_id !== input.quotation_id ||
+    original.quotation_component_id !==  input.quotation_component_id
   ) {
     throw new Error(
       "Não é permitido alterar a estrutura ou cotação de um componente existente."
