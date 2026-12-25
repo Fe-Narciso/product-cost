@@ -6,7 +6,13 @@ import type { CostingType } from "./CostType";
 
 export interface BaseCostItem {
   id: string;
+
   quotation_id: string;
+
+  // Componente da estrutura da cotação
+  // ao qual este custo está associado.
+  quotation_component_id: string;
+
   cost_type_id: string;
 
   currency: string;
