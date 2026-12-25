@@ -50,6 +50,34 @@ function saveItems(items: CostItem[]): void {
   }
 }
 
+function validateQuotationComponent(
+  quotationId: string,
+  componentId: string
+): void {
+  const component = getQuotationComponents()
+    .find(item => item.id === componentId);
+
+  if (!component) {
+    throw new Error(
+      "Componente da cotação não encontrado."
+    );
+  }
+
+  if (component.quotation_id !== quotationId) {
+    throw new Error(
+      "O componente não pertence à cotação selecionada."
+    );
+  }
+
+  const status = getEffectiveSupplyStatus(componentId);
+
+  if (status !== "SUPPLIED") {
+    throw new Error(
+      "Não é permitido alocar custos em componentes não fornecidos ou pendentes."
+    );
+  }
+}
+
 export function getCostItems(): CostItem[] {
   return readItems();
 }
