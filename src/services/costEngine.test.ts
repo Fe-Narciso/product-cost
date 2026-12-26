@@ -12,6 +12,7 @@ describe("Cost Engine", () => {
       {
         id: "1",
         quotation_id: "Q1",
+        quotation_component_id: "QC1",
         cost_type_id: "BOP1",
 
         costing_type: "BOP",
@@ -49,6 +50,7 @@ describe("Cost Engine", () => {
 
     const common = {
       quotation_id: "Q1",
+      quotation_component_id: "QC1",
       currency: "BRL",
       created_at: "",
       updated_at: ""
@@ -112,6 +114,7 @@ describe("Cost Engine", () => {
 
     const common = {
       quotation_id: "Q1",
+      quotation_component_id: "QC1",
       currency: "BRL",
       created_at: "",
       updated_at: ""
